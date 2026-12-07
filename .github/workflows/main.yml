@@ -6,60 +6,43 @@ on:
 jobs:
   build-ios:
     runs-on: macos-latest
-
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
 
       - name: Extract Source
-        run: |
-          unzip Room_Dairy_Manager_Android_Source.zip -d source
+        run: unzip Room_Dairy_Manager_Firebase_Fixed.zip -d source
 
-      - name: Fix Dependencies
+      - name: Install Dependencies
+        working-directory: source/dairypro_android_project
         run: |
-          cd source/dairypro_android_project
-
           npm pkg set 'devDependencies.typescript=5.9.3'
           npm pkg set 'devDependencies.esbuild=0.28.2'
           npm pkg set 'devDependencies.@capacitor/cli=7.4.3'
           npm pkg set 'dependencies.@capacitor/core=7.4.3'
-
           npm install --legacy-peer-deps
-
-      - name: Install Capacitor iOS
-        run: |
-          cd source/dairypro_android_project
           npm install @capacitor/ios@7.4.3 --legacy-peer-deps
 
       - name: Build Web App
-        run: |
-          cd source/dairypro_android_project
-          npm run build
+        working-directory: source/dairypro_android_project
+        run: npm run build
 
-      - name: Add iOS Platform
+      - name: Setup iOS
+        working-directory: source/dairypro_android_project
         run: |
-          cd source/dairypro_android_project
           npx cap add ios
-
-      - name: Sync iOS
-        run: |
-          cd source/dairypro_android_project
           npx cap sync ios
 
       - name: Install CocoaPods
-        run: |
-          cd source/dairypro_android_project/ios/App
-          pod install
+        working-directory: source/dairypro_android_project/ios/App
+        run: pod install
 
-      - name: Build iOS App
+      - name: Build iOS
+        working-directory: source/dairypro_android_project/ios/App
         run: |
-          cd source/dairypro_android_project/ios/App
-
           xcodebuild \
             -workspace App.xcworkspace \
             -scheme App \
@@ -68,19 +51,14 @@ jobs:
             -derivedDataPath ../../build \
             CODE_SIGNING_ALLOWED=NO
 
-      - name: Create IPA
+      - name: Package IPA
         run: |
           mkdir -p Payload
-
-          cp -R \
-            source/dairypro_android_project/build/Build/Products/Release-iphoneos/App.app \
-            Payload/
-
-          zip -r Room-Dairy-Manager.ipa Payload
+          cp -R source/dairypro_android_project/build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -r Room-Dairy-Manager-Unsigned.ipa Payload
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Room-Dairy-Manager-IPA
-          path: Room-Dairy-Manager.ipa
-          if-no-files-found: error
+          name: Room-Dairy-Manager-Unsigned-IPA
+          path: Room-Dairy-Manager-Unsigned.ipa
